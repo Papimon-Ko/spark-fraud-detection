@@ -1,75 +1,86 @@
-# ⚡ spark-fraud-detection
+# Fraud Detection with PySpark
 
-**Description:** Real-time large-scale anomaly and fraud detection model using PySpark.
+This project builds a fraud classification workflow with PySpark and Random Forest.
+The notebook is written as a step-by-step portfolio project for learning and review.
 
-## 🌟 Project Overview
+## Project goal
 
-โปรเจกต์นี้มีวัตถุประสงค์เพื่อสร้างระบบตรวจจับการฉ้อโกง (Fraud Detection System) ในธุรกรรมทางการเงิน โดยเน้นการประมวลผลข้อมูลขนาดใหญ่ (Big Data) เพื่อจัดการกับปัญหาความไม่สมดุลของข้อมูล (Class Imbalance) ที่รุนแรง
+Detect potentially fraudulent transactions while keeping the original class imbalance visible during evaluation.
 
-มีการทดลองสร้างและเปรียบเทียบโมเดลด้วย 2 แนวทางหลัก คือ:
-1.  **PySpark Pipeline:** ใช้ชุดข้อมูลเต็ม (6.35 ล้านแถว) พร้อมเทคนิค **Class Weighting**
-2.  **Scikit-learn:** ใช้เทคนิค **Random Under-sampling** เพื่อปรับสมดุลข้อมูลก่อนสร้างโมเดล
+## Dataset
 
-## 🛠️ เทคโนโลยีและกระบวนการหลัก
+The project uses the public PaySim synthetic financial transaction dataset. It is not real customer data from a company.
 
-* **ชุดข้อมูล:** Transaction Dataset (6,351,193 แถว, 10 คอลัมน์) 
-* **โมเดล:** Random Forest Classifier 
-* **การจัดการ Imbalance:** Class Weighting และ Random Under-sampling 
+Dataset source: [PaySim synthetic financial dataset](https://www.kaggle.com/datasets/bannourchaker/frauddetection)
 
-### 1. PySpark Machine Learning Pipeline
+The raw CSV is intentionally excluded from Git because it is approximately 479 MB. Place it at:
 
-Pipeline ที่สร้างขึ้นสำหรับ PySpark มีทั้งหมด 5 Stages
-1.  **StringIndexer:** แปลงคอลัมน์ `type` (Categorical) เป็นตัวเลข 
-2.  **OneHotEncoder:** เข้ารหัส `type_index`
-3.  **VectorAssembler:** รวมคุณลักษณะทั้งหมดเข้าด้วยกัน 
-4.  **PCA:** ลดมิติข้อมูล (k=5) 
-5.  **RandomForestClassifier:** โมเดลทำนาย (ตั้งค่า `weightCol="classWeight"`) 
+```text
+data/transactions_train.csv
+```
 
----
+## Approach
 
-## 📊 ผลลัพธ์และการเปรียบเทียบประสิทธิภาพโมเดล
+The notebook uses one clear pipeline:
 
-ชุดข้อมูลมีอัตราส่วนความไม่สมดุล (**Normal:Fraud = 822.01:1**)
+```text
+StringIndexer -> OneHotEncoder -> VectorAssembler -> PCA -> Random Forest
+```
 
-| แนวทางโมเดล | AUC-ROC | AUC-PR | Precision | Recall | F1-Score | ข้อมูลที่ใช้ฝึก |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **1. PySpark (Class Weight)** | **0.9938**  | t]0.6336 | 2.84% (0.0284) | 95.79% (0.9579) | 97.82% (0.9782) | 4.4 ล้านแถว  |
-| **2. Scikit-learn (Undersampling)** | N/A | N/A | **98.78%** (0.9878)  | **99.81%** (0.9981) | **99.29%** (0.9929)  | 15K แถว |
+Class weights are calculated from the training split only. PCA is used to reduce the assembled feature space to five components before training the Random Forest.
 
-### 🏆 สรุปผลการประเมิน
+## Results
 
-| Metric | แนวทางที่ชนะ | ข้อสังเกต |
-| :--- | :--- | :--- |
-| **AUC-ROC / AUC-PR** | **PySpark** | เหมาะสำหรับการวัดประสิทธิภาพโดยรวมในการจัดอันดับ (Ranking) |
-| **Precision, Recall, F1-Score** | **Scikit-learn** | โมเดลที่ใช้ Undersampling มีความสามารถในการจำแนกสูงมาก *บนชุดข้อมูลที่สมดุลแล้ว* |
+The notebook was executed on 6,351,193 transactions.
 
-### 🔍 การวิเคราะห์เชิงลึก (Confusion Matrix)
+| Metric | Result |
+| --- | ---: |
+| Fraud rate | 0.1215% |
+| ROC-AUC | 0.9945 |
+| PR-AUC | 0.6711 |
+| Fraud precision | 0.0274 |
+| Fraud recall | 0.9689 |
+| Fraud F1 | 0.0532 |
+| Weighted F1 | 0.9781 |
 
-#### **1. PySpark (Class Weight) - Confusion Matrix**
-| Actual Label \ Predicted Label | Predicted Normal | Predicted Fraud |
-| :--- | :--- | :--- |
-| **Actual Normal** (`isFraud=0`) |1,826,399 | 76,866 |
-| **Actual Fraud** (`isFraud=1`) | 99 | 2,250 |
+The model detects most fraudulent transactions, but the low fraud precision means that many predicted alerts are false positives. This trade-off would need to be considered before using the model for transaction review.
 
-* **False Positives (FP):** 76,866 (โมเดลทำนายผิดพลาดว่าเป็น Fraud จำนวนมาก)
-* **False Negatives (FN):** 99 (พลาดการตรวจจับ Fraud จริงไป 99 ราย)
-* *ข้อสังเกต:* Recall สูงมาก (95.79%) เนื่องจากโมเดลยอมแลกด้วย Precision ที่ต่ำมาก (2.84%) และ FP ที่สูงมาก เพื่อให้พลาด Fraud จริงน้อยที่สุด (FN ต่ำ)
+Confusion matrix on the test set:
 
-#### **2. Scikit-learn (Undersampling) - Confusion Matrix**
-| Actual Label \ Predicted Label | Predicted Normal | Predicted Fraud |
-| :--- | :--- | :--- |
-| **Actual Normal** (`isFraud=0`) |1,525 | 19 |
-| **Actual Fraud** (`isFraud=1`) | 3 | 1,540 |
+| | Predicted normal | Predicted fraud |
+| --- | ---: | ---: |
+| Actual normal | 1,825,457 | 77,470 |
+| Actual fraud | 70 | 2,180 |
 
-* **False Positives (FP):** 19 
-* **False Negatives (FN):** 3 
-* *ข้อสังเกต:* หลังการ Undersampling โมเดลมี **FP และ FN ที่ต่ำมาก** และได้ **Precision (98.78%)** และ **Recall (99.81%)** สูงมากบนชุดข้อมูลที่สมดุลแล้ว
+## How to run
 
-### 🚀 ข้อสรุปสุดท้าย
+1. Use Python 3.12 and Java 17 or a compatible JDK.
+2. Install the packages:
 
-1.  **PySpark (Class Weighting):** เหมาะสำหรับการทำงานกับ **ข้อมูลขนาดใหญ่** โดยตรง แต่ให้ค่า **Precision ต่ำมาก** (FP สูง) ซึ่งหมายถึงการแจ้งเตือนผิดพลาดจำนวนมาก
-2.  Scikit-learn (Undersampling):** ให้ผลลัพธ์ **Precision, Recall, F1-Score** สูงกว่ามาก และมี FP ต่ำกว่าอย่างเห็นได้ชัด
+   ```bash
+   pip install -r requirements.txt
+   ```
 
-**การเลือกโมเดล:** หากเป้าหมายคือ **ความแม่นยำสูงที่สุดในการจำแนก** และยอมรับการลดขนาดข้อมูล (และผลที่ตามมาคือการสูญเสียข้อมูลบางส่วน) **แนวทาง Scikit-learn + Undersampling** จะให้โมเดลที่ใช้งานได้จริงมากกว่า เนื่องจากมีอัตราการแจ้งเตือนผิดพลาด (FP) ต่ำกว่ามาก
+3. Put `transactions_train.csv` in the `data/` folder.
+4. Open and run `notebooks/fraud_detection.ipynb` from the project root.
 
----
+## Project structure
+
+```text
+.
+├── data/
+│   ├── README.md
+│   └── transactions_train.csv   # local only, not committed
+├── notebooks/
+│   └── fraud_detection.ipynb
+├── .gitignore
+├── README.md
+└── requirements.txt
+```
+
+## Limitations
+
+- PaySim is synthetic data, not live company data.
+- PCA component importance is not direct importance for the original transaction columns.
+- Model probability and the operational alert threshold are separate decisions.
+- A production system would need threshold tuning, review-cost analysis, monitoring, and drift checks.

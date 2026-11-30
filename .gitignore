@@ -1,36 +1,27 @@
 # Python
 __pycache__/
 *.py[cod]
-*$py.class
-*.so
-.Python
-env/
+.venv/
 venv/
-# Jupyter Notebook
-.ipynb_checkpoints
-# Data files (ไฟล์ใหญ่ไม่ควร push)
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Local data files
 *.csv
-*.xlsx
 *.zip
-data/raw/
-data/processed/
-# Models (ไฟล์ model ขนาดใหญ่)
-*.h5
-*.pkl
-*.joblib
-models/*.pkl
-# Environment
-.env
-.venv
-# IDE
+
+# Local outputs
+output/
+*.pdf
+
+# IDE and OS
 .vscode/
 .idea/
-*.swp
-*.swo
-# OS
 .DS_Store
 Thumbs.db
+
 # Credentials
+.env
 config.json
 credentials.json
-*.key
